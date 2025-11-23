@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Professional Tic-Tac-Toe</title>
+    <style>
+        /* --- General Styling and Theme --- */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #0d1117; /* Dark background */
+            color: #f0f6fc; /* Light text color */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            background-color: #161b22;
+            padding: 30px 40px;
+            border-radius: 12px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.5);
+            text-align: center;
+            border: 1px solid #30363d;
+            width: 100%;
+            max-width: 450px;
+        }
+
+        /* --- Header and Status --- */
+        h1 {
+            font-size: 2em;
+            letter-spacing: 2px;
+            color: #58a6ff; /* Blue accent */
+            margin-bottom: 20px;
+        }
+
+        #status {
+            font-size: 1.2em;
+            margin-bottom: 20px;
+            height: 30px; /* Reserve space to prevent layout shift */
+        }
+        
+        /* --- Game Mode Selector --- */
+        .mode-selector {
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+        }
+        .mode-btn {
+            padding: 10px 20px;
+            background-color: #21262d;
+            color: #f0f6fc;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.9em;
+        }
+        .mode-btn:hover {
+            background-color: #30363d;
+        }
+        .mode-btn.active {
+            background-color: #58a6ff;
+            color: #0d1117;
+            border-color: #58a6ff;
+            font-weight: bold;
+            box-shadow: 0 0 10px rgba(88, 166, 255, 0.4);
+        }
+
+        /* --- Tic-Tac-Toe Grid --- */
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-gap: 8px;
+            width: 300px;
+            height: 300px;
+            margin: 0 auto 30px;
+        }
+
+        .cell {
+            background-color: #21262d;
+            border: 1px solid #30363d;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3.5em;
+            cursor: pointer;
+            transition: background-color 0.2s, color 0.2s;
+            border-radius: 4px;
+            user-select: none;
+        }
+
+        .cell:hover:not(.x):not(.o) {
+            background-color: #30363d;
+        }
+
+        /* Player Colors */
+        .cell.x {
+            color: #00ffff; /* Aqua/Cyan for X */
+        }
+        .cell.o {
+            color: #ff80ed; /* Pink/Magenta for O */
+        }
+        
+        /* Highlight winning cells */
+        .cell.win {
+            background-color: rgba(88, 166, 255, 0.2);
+            border-color: #58a6ff;
+            animation: pulse 1s infinite alternate;
+        }
+
+        /* --- Control Button --- */
+        #restartBtn {
+            padding: 10px 25px;
+            background-color: #58a6ff;
+            color: #0d1117;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: bold;
+            transition: all 0.2s;
+        }
+        #restartBtn:hover {
+            background-color: #79c0ff;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(88, 166, 255, 0.4);
+        }
+
+        /* --- Keyframe Animation for Win --- */
+        @keyframes pulse {
+            from { opacity: 1; }
+            to { opacity: 0.8; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>TIC-TAC-TOE</h1>
+
+        <div class="mode-selector">
+            <button class="mode-btn active" id="modePVP">Player vs Player</button>
+            <button class="mode-btn" id="modePVC">Player vs Computer</button>
+        </div>
+
+        <div id="status"></div>
+
+        <div class="game-board" id="gameBoard">
+            <div class="cell" data-index="0"></div>
+            <div class="cell" data-index="1"></div>
+            <div class="cell" data-index="2"></div>
+            <div class="cell" data-index="3"></div>
+            <div class="cell" data-index="4"></div>
+            <div class="cell" data-index="5"></div>
+            <div class="cell" data-index="6"></div>
+            <div class="cell" data-index="7"></div>
+            <div class="cell" data-index="8"></div>
+        </div>
+
+        <button id="restartBtn">Restart Game</button>
+    </div>
+
+    <script>
+        // --- JavaScript Game Logic ---
+        
+        // Game State Variables
+        let board = ["", "", "", "", "", "", "", ""]; // Tracks the state of the 9 cells
+        let currentPlayer = "X";
+        let isGameActive = true;
+        let isPlayerVsComputer = false; // Default mode is PvP
+
+        // DOM Element References
+        const cells = document.querySelectorAll('.cell');
+        const statusDisplay = document.getElementById('status');
+        const restartBtn = document.getElementById('restartBtn');
+        const modePVP = document.getElementById('modePVP');
+        const modePVC = document.getElementById('modePVC');
+
+        // Winning combinations (indices of the board array)
+        const winningConditions = [
+            [0, 1, 2], [3, 4, 5], [6, 7, 8], // Rows
+            [0, 3, 6], [1, 4, 7], [2, 5, 8], // Columns
+            [0, 4, 8], [2, 4, 6]             // Diagonals
+        ];
+
+        // --- Core Functions ---
+
+        // Display current game status
+        const updateStatus = () => {
+            if (!isGameActive) return;
+            statusDisplay.innerHTML = `It's player **${currentPlayer}**'s turn.`;
+            // Add color for the current player's turn
+            statusDisplay.style.color = currentPlayer === 'X' ? '#00ffff' : '#ff80ed';
+        };
+
+        // Handles a move by placing the current player's marker
+        const handleCellPlayed = (clickedCell, clickedCellIndex) => {
+            board[clickedCellIndex] = currentPlayer;
+            clickedCell.innerHTML = currentPlayer;
+            clickedCell.classList.add(currentPlayer.toLowerCase());
+        };
+
+        // Checks for a win or a draw after every move
+        const checkResult = () => {
+            let roundWon = false;
+            let winningCombo = [];
+
+            for (let i = 0; i < winningConditions.length; i++) {
+                const winCondition = winningConditions[i];
+                let a = board[winCondition[0]];
+                let b = board[winCondition[1]];
+                let c = board[winCondition[2]];
+
+                if (a === "" || b === "" || c === "") {
+                    continue;
+                }
+                if (a === b && b === c) {
+                    roundWon = true;
+                    winningCombo = winCondition;
+                    break;
+                }
+            }
+
+            if (roundWon) {
+                isGameActive = false;
+                statusDisplay.innerHTML = `Player **${currentPlayer}** Wins!`;
+                statusDisplay.style.color = currentPlayer === 'X' ? '#00ffff' : '#ff80ed';
+                
+                // Highlight winning cells
+                winningCombo.forEach(index => cells[index].classList.add('win'));
+                return;
+            }
+
+            // Check for a Draw (No empty strings left on the board)
+            let roundDraw = !board.includes("");
+            if (roundDraw) {
+                isGameActive = false;
+                statusDisplay.innerHTML = `It's a Draw!`;
+                statusDisplay.style.color = '#f0f6fc';
+                return;
+            }
+
+            // Switch to the next player
+            currentPlayer = currentPlayer === "X" ? "O" : "X";
+            updateStatus();
+
+            // If in PVC mode and the next player is 'O' (Computer), make the move
+            if (isGameActive && isPlayerVsComputer && currentPlayer === 'O') {
+                setTimeout(handleComputerMove, 500); // Delay for better UX
+            }
+        };
+
+        // Handles the click event on a cell
+        const handleCellClick = (event) => {
+            const clickedCell = event.target;
+            const clickedCellIndex = parseInt(clickedCell.getAttribute('data-index'));
+
+            // Check if the cell is already played or if the game is over
+            if (board[clickedCellIndex] !== "" || !isGameActive) {
+                return;
+            }
+            
+            // In PVC mode, prevent the user from moving if it's the computer's turn
+            if (isPlayerVsComputer && currentPlayer === 'O') {
+                return;
+            }
+
+            handleCellPlayed(clickedCell, clickedCellIndex);
+            checkResult();
+        };
+
+        // --- AI Logic (Basic Minimax) ---
+        
+        // Very basic AI that picks the first available empty spot
+        const handleComputerMove = () => {
+            const availableIndices = board.map((val, index) => val === "" ? index : null).filter(val => val !== null);
+            
+            if (availableIndices.length > 0) {
+                // For a more challenging AI, implement Minimax here.
+                // For now, we'll pick a random available cell.
+                const randomIndex = availableIndices[Math.floor(Math.random() * availableIndices.length)];
+                
+                const computerCell = cells[randomIndex];
+                handleCellPlayed(computerCell, randomIndex);
+                checkResult();
+            }
+        };
+
+        // Resets the game state and UI
+        const handleRestartGame = () => {
+            board = ["", "", "", "", "", "", "", ""];
+            isGameActive = true;
+            currentPlayer = "X";
+            
+            cells.forEach(cell => {
+                cell.innerHTML = "";
+                cell.classList.remove('x', 'o', 'win');
+            });
+
+            updateStatus();
+            
+            // If the game is PVC and the computer is 'O' and 'X' starts, the computer might need to move if it were 'X',
+            // but since 'X' is always the human start, no immediate computer move is needed here.
+        };
+
+        // --- Mode Switching Functions ---
+        const setMode = (mode) => {
+            isPlayerVsComputer = mode === 'PVC';
+            modePVP.classList.toggle('active', mode === 'PVP');
+            modePVC.classList.toggle('active', mode === 'PVC');
+            handleRestartGame(); // Restart game whenever the mode changes
+            // Initial message update for mode
+            statusDisplay.innerHTML = isPlayerVsComputer ? `You are **X**. Click to start!` : `Player **X** starts first.`;
+            statusDisplay.style.color = '#00ffff';
+        };
+
+        // --- Event Listeners ---
+        cells.forEach(cell => cell.addEventListener('click', handleCellClick));
+        restartBtn.addEventListener('click', handleRestartGame);
+        modePVP.addEventListener('click', () => setMode('PVP'));
+        modePVC.addEventListener('click', () => setMode('PVC'));
+
+        // Initial setup
+        setMode('PVP'); 
+    </script>
+</body>
+</html>
